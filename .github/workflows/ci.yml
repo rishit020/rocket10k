@@ -99,19 +99,24 @@ jobs:
           echo "storage.objects relrowsecurity = $RESULT"
           test "$RESULT" = "t"
 
-      - name: Run RLS tests
-        run: npm test -- tests/rls.test.ts
-
-      - name: Fail if the RLS suite skipped
-        # Belt and braces: if credentials ever stop reaching the tests, the
-        # suite would skip and still exit 0. Assert it actually ran.
+      - name: Run RLS tests and assert none skipped
+        # One run, two assertions. `vitest run` exits 0 for a fully skipped
+        # suite, so exit code alone cannot distinguish "tenant isolation
+        # verified" from "credentials never reached the tests". The JSON
+        # reporter lets us require that tests actually executed.
+        #
+        # `|| true` on the test command so a genuine test failure still reaches
+        # the explicit checks below rather than being masked by `set -e`.
         run: |
-          npm test -- tests/rls.test.ts --reporter=json --outputFile=/tmp/rls.json
+          npm test -- tests/rls.test.ts --reporter=json --outputFile=/tmp/rls.json || true
+          test -f /tmp/rls.json || { echo "no reporter output — the run died early"; exit 1; }
+          PASSED=$(jq '[.testResults[].assertionResults[] | select(.status=="passed")]  | length' /tmp/rls.json)
+          FAILED=$(jq '[.testResults[].assertionResults[] | select(.status=="failed")]  | length' /tmp/rls.json)
           SKIPPED=$(jq '[.testResults[].assertionResults[] | select(.status=="pending" or .status=="skipped")] | length' /tmp/rls.json)
-          PASSED=$(jq '[.testResults[].assertionResults[] | select(.status=="passed")] | length' /tmp/rls.json)
-          echo "passed=$PASSED skipped=$SKIPPED"
-          test "$SKIPPED" -eq 0
-          test "$PASSED" -gt 0
+          echo "passed=$PASSED failed=$FAILED skipped=$SKIPPED"
+          test "$FAILED"  -eq 0 || { echo "RLS tests failed"; exit 1; }
+          test "$SKIPPED" -eq 0 || { echo "RLS tests SKIPPED — isolation unverified"; exit 1; }
+          test "$PASSED"  -gt 0 || { echo "no RLS test executed"; exit 1; }
 
       - name: Stop Supabase
         if: always()
