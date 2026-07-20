@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Typecheck, lint, test, build
+    runs-on: ubuntu-latest
+
+    env:
+      # Placeholder values. Env validation runs at build time and needs
+      # well-formed inputs; this job does not talk to a database. The RLS
+      # integration tests are covered by the `rls` job below.
+      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Re-run tests against built output
+        # The client-bundle scan in tests/secrets.test.ts only runs once
+        # .next/static exists. Without this second pass it silently skips.
+        run: npm test
+
+  rls:
+    name: Migrations and Row Level Security
+    runs-on: ubuntu-latest
+
+    # This job exists because `vitest run` exits 0 for a skipped suite exactly
+    # as it does for a passing one. Without a real database in CI, the tests
+    # that prove tenant isolation would skip forever and a green check would be
+    # indistinguishable from "RLS was never verified". Runners have Docker, so
+    # the local Supabase stack gives us a real Postgres with the real policies.
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start Supabase and apply migrations
+        # `supabase start` applies everything in supabase/migrations to a fresh
+        # database, so a migration that does not parse fails this step.
+        run: supabase start
+
+      - name: Export local credentials
+        run: |
+          STATUS=$(supabase status -o json)
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$(jq -r .API_URL <<<"$STATUS")"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$(jq -r .ANON_KEY <<<"$STATUS")"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$(jq -r .SERVICE_ROLE_KEY <<<"$STATUS")"
+            echo "SUPABASE_DB_URL=$(jq -r .DB_URL <<<"$STATUS")"
+          } >> "$GITHUB_ENV"
+
+      - name: Verify RLS is enabled on storage.objects
+        # The storage migration deliberately does not issue `alter table
+        # storage.objects enable row level security` (ownership), so its
+        # policies are only meaningful if RLS is already on. Assert it.
+        run: |
+          RESULT=$(psql "$SUPABASE_DB_URL" -tAc \
+            "select relrowsecurity from pg_class where relname='objects' and relnamespace='storage'::regnamespace;")
+          echo "storage.objects relrowsecurity = $RESULT"
+          test "$RESULT" = "t"
+
+      - name: Run RLS tests
+        run: npm test -- tests/rls.test.ts
+
+      - name: Fail if the RLS suite skipped
+        # Belt and braces: if credentials ever stop reaching the tests, the
+        # suite would skip and still exit 0. Assert it actually ran.
+        run: |
+          npm test -- tests/rls.test.ts --reporter=json --outputFile=/tmp/rls.json
+          SKIPPED=$(jq '[.testResults[].assertionResults[] | select(.status=="pending" or .status=="skipped")] | length' /tmp/rls.json)
+          PASSED=$(jq '[.testResults[].assertionResults[] | select(.status=="passed")] | length' /tmp/rls.json)
+          echo "passed=$PASSED skipped=$SKIPPED"
+          test "$SKIPPED" -eq 0
+          test "$PASSED" -gt 0
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop

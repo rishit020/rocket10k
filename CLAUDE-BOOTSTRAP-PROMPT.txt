@@ -1,0 +1,123 @@
+Read CLAUDE.md first. Then read docs/HANDOFF.md, docs/PRD.md, docs/STAGES.md, docs/SETUP.md, and docs/stages/stage-0.md.
+
+You are working in the repository root. The repository currently contains the Rocket product and engineering context, but no application code. Your task is to scaffold the application in this same root and implement Stage 0 only.
+
+Do not create a nested application folder such as `rocket-app/`, `web/`, or `frontend/`. Preserve `CLAUDE.md`, `README.md`, `.gitignore`, `START-HERE.md`, and the entire `docs/` directory. If the standard Next.js scaffolding command refuses to run because the repository is not empty, scaffold into a temporary directory outside the repository and merge the generated application files into the repository root without overwriting the existing context files.
+
+Rocket's immediate product loop is:
+
+authenticate -> create business workspace -> confirm brand profile -> upload assets -> submit content request -> internal operator fulfills request -> customer reviews -> approves or requests one revision -> downloads
+
+Stage 0 builds only the secure foundation and minimal authenticated shells. It does not build onboarding, asset upload, content requests, output delivery, AI generation, or billing.
+
+Before editing files:
+
+1. Inspect the full repository and summarize what exists.
+2. Restate the Stage 0 objective, non-goals, and acceptance criteria.
+3. Propose the smallest implementation plan.
+4. List the files you expect to create or modify.
+5. Describe the database entities, authentication flow, operator authorization approach, private-storage approach, and Row Level Security strategy.
+6. Identify security risks involving service-role credentials, customer isolation, operator privileges, and private objects.
+
+Then proceed with implementation without waiting for another approval unless an external credential, unavailable local dependency, or destructive decision genuinely blocks execution.
+
+Use these defaults:
+
+- current stable Next.js App Router
+- TypeScript strict mode
+- Tailwind CSS
+- npm and a committed `package-lock.json`
+- Supabase Auth, Postgres, and private Storage
+- Zod for boundary validation
+- a lightweight test setup appropriate for the implementation
+- GitHub Actions for type checking, linting, tests, and production build
+- one application in the repository root
+- server-side authorization for privileged operations
+- database Row Level Security for customer data isolation
+
+Create only files required by Stage 0. The expected shape is approximately:
+
+```text
+app/
+  auth/callback/route.ts
+  login/page.tsx
+  dashboard/page.tsx
+  operator/page.tsx
+  layout.tsx
+  page.tsx
+components/
+  only components actually used by Stage 0
+lib/
+  auth/
+  supabase/
+  validation/
+supabase/
+  migrations/
+tests/
+.github/workflows/ci.yml
+.env.example
+middleware.ts or the current framework equivalent
+package.json
+package-lock.json
+```
+
+Adapt this shape only when current framework conventions require it. Do not create empty future-system directories.
+
+Stage 0 implementation requirements:
+
+1. Scaffold the Next.js application in the repository root.
+2. Remove unused demo content and assets.
+3. Configure strict TypeScript, linting, Tailwind, import aliases, and scripts for `dev`, `typecheck`, `lint`, `test`, and `build`.
+4. Create browser, server, and middleware Supabase clients using the framework's current recommended patterns.
+5. Add a low-friction Supabase email authentication flow with clear loading, success, and error behavior.
+6. Protect `/dashboard` from unauthenticated access.
+7. Protect `/operator` so only users present in `internal_roles` as `operator` or `admin` can access it.
+8. Create the Stage 0 SQL migration for `profiles`, `businesses`, `business_members`, and `internal_roles`, including constraints, foreign keys, indexes, timestamps, updated-at behavior where appropriate, and Row Level Security.
+9. Ensure customers can access only businesses where they are members and cannot assign themselves internal roles.
+10. Establish a private customer-assets bucket authorization design using object paths based on `business_id`. Store object paths, never expiring signed URLs.
+11. Add `.env.example` with variable names only. Keep the service-role key server-side and out of browser bundles.
+12. Add meaningful automated tests for validation, protected-route behavior, customer isolation, operator authorization, and environment-variable safety where practical.
+13. Add GitHub Actions that install dependencies and run type checking, linting, tests, and the production build.
+14. Update README.md with the actual commands and setup steps after implementation.
+15. Update docs/HANDOFF.md with completed work, validation results, blockers, and the exact next task.
+
+Do not add:
+
+- AI or media-generation providers
+- Inngest or another job orchestrator
+- Remotion
+- Stripe or credits
+- Cloudflare R2
+- Redis
+- vector databases
+- social scheduling or publishing
+- Autopilot
+- a separate API/backend service
+- speculative abstractions for future stages
+- placeholder folders for systems not being built
+
+Validation requirements:
+
+- install dependencies successfully
+- run type checking
+- run linting
+- run tests
+- run a production build
+- validate that migrations are syntactically sound
+- apply migrations and test Row Level Security when a local Supabase environment or development project is available
+- verify Customer A cannot read Customer B's business data
+- verify a normal customer cannot access operator data or routes
+- verify a customer cannot create or modify `internal_roles`
+- verify the service-role key is not exposed to client code
+
+If Supabase credentials, Docker, the Supabase CLI, or another external dependency is unavailable, do not invent successful validation. Complete every unblocked task, state the exact blocker, and provide the shortest exact commands needed to finish the blocked validation.
+
+At the end:
+
+1. Summarize exactly what changed.
+2. List every command run and whether it passed or failed.
+3. Map the result to every Stage 0 acceptance criterion.
+4. State unresolved blockers honestly.
+5. State the next concrete task only. Do not begin Stage 1.
+
+Do not claim Stage 0 is complete unless all mandatory acceptance criteria and required validation have passed.
