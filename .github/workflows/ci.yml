@@ -108,13 +108,24 @@ jobs:
         # `|| true` on the test command so a genuine test failure still reaches
         # the explicit checks below rather than being masked by `set -e`.
         run: |
-          npm test -- tests/rls.test.ts --reporter=json --outputFile=/tmp/rls.json || true
+          # Both reporters: `default` so a human can read the run in the log,
+          # `json` so the assertions below have something to count. Without the
+          # default reporter a failure shows only a count, which is unusable.
+          npm test -- tests/rls.test.ts \
+            --reporter=default --reporter=json --outputFile.json=/tmp/rls.json || true
+
           test -f /tmp/rls.json || { echo "no reporter output — the run died early"; exit 1; }
+
           PASSED=$(jq '[.testResults[].assertionResults[] | select(.status=="passed")]  | length' /tmp/rls.json)
           FAILED=$(jq '[.testResults[].assertionResults[] | select(.status=="failed")]  | length' /tmp/rls.json)
           SKIPPED=$(jq '[.testResults[].assertionResults[] | select(.status=="pending" or .status=="skipped")] | length' /tmp/rls.json)
           echo "passed=$PASSED failed=$FAILED skipped=$SKIPPED"
-          test "$FAILED"  -eq 0 || { echo "RLS tests failed"; exit 1; }
+
+          if [ "$FAILED" -ne 0 ]; then
+            echo "--- failing assertions ---"
+            jq -r '.testResults[].assertionResults[] | select(.status=="failed") | .fullName, (.failureMessages[]? // empty)' /tmp/rls.json
+            exit 1
+          fi
           test "$SKIPPED" -eq 0 || { echo "RLS tests SKIPPED — isolation unverified"; exit 1; }
           test "$PASSED"  -gt 0 || { echo "no RLS test executed"; exit 1; }
 
