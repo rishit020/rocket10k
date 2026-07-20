@@ -4,10 +4,11 @@ Keep this document brief. Git contains history. This file records only the state
 
 ## Current stage
 
-- Active stage: Stage 0, Foundation — **complete and verified against a live Supabase project**
-- Branch: none; git is not initialized in this working copy
+- Active stage: Stage 0, Foundation — **complete, and verified by CI against a database built from scratch**
+- Repository: https://github.com/rishit020/rocket (private)
+- Branch: `main`
 - Last completed stage: Stage 0
-- Main branch status: not yet initialized
+- Main branch status: green — both CI jobs passing as of run `29783043418`
 
 ## Supabase project
 
@@ -55,12 +56,17 @@ Database (`supabase/migrations/`):
 
 - `0001_initial_schema.sql` — `profiles`, `businesses`, `business_members`, `internal_roles`; UUID PKs; FKs with deliberate delete behavior; `updated_at` triggers; indexes on `business_members(user_id)` and `businesses(created_by)`; RLS enabled on all four tables with policies
 - `0002_storage.sql` — private `business-assets` bucket, path convention `{business_id}/...`, object policies keyed on the first path segment, no delete policy for anyone
+- `0003_grants.sql` — least-privilege table grants for `authenticated`, mirroring 0001's policies. Nothing for `anon`.
+- `0004_service_role_grants.sql` — full DML plus helper-function execute for `service_role`.
 
-Tests (`tests/`) and CI (`.github/workflows/ci.yml` — typecheck, lint, format, test, build, then test again against built output).
+Tests (`tests/`) and CI (`.github/workflows/ci.yml`), two jobs:
+
+- **validate** — typecheck, lint, format, test, build, then test again against the built output so the client-bundle secret scan actually runs.
+- **rls** — boots the Supabase stack on Docker, applies all migrations to an empty database, asserts `storage.objects` has RLS on, runs the RLS suite, and fails if any test passed=0, failed>0, or skipped>0.
 
 ## Validation status
 
-Run locally on 2026-07-20:
+2026-07-20. Local runs plus GitHub Actions run `29783043418`:
 
 | Check                       | Result                                                  |
 | --------------------------- | ------------------------------------------------------- |
@@ -71,9 +77,10 @@ Run locally on 2026-07-20:
 | `npm run build`             | pass                                                    |
 | Protected routes signed out | pass — verified live against `next start`               |
 | Client bundle secret scan   | pass — no `SUPABASE_SERVICE_ROLE_KEY` in `.next/static` |
-| Database migrations applied | **pass — schema confirmed live** (see caveat below)     |
-| Row Level Security tests    | **pass — all 8, against the live database**             |
+| Database migrations applied | **pass — all 4 applied to an empty database in CI**     |
+| Row Level Security tests    | **pass — 8 passed, 0 failed, 0 skipped, in CI**         |
 | Auth walkthrough            | **pass — driven through a real browser**                |
+| GitHub Actions, both jobs   | **pass — run `29783043418`**                            |
 
 Live route check (signed out, real server):
 
@@ -82,23 +89,30 @@ Live route check (signed out, real server):
 - `GET /dashboard` with `RSC: 1` → 307, no dashboard content in the body
 - `GET /` → 200
 
-Migration caveat, stated precisely: `supabase db push` reported "Remote
-database is up to date" rather than applying the two files in front of me, and
-`supabase migration list` showed both as already present remotely. The project
-was created and auto-linked during setup, and the migrations landed somewhere in
-that sequence. **The end state is confirmed correct** (tables, bucket, and
-policies all verified below), but a clean from-scratch `db push` has not been
-watched end to end. The `rls` CI job does exactly that on a fresh database, so
-first CI run is what will prove the migrations apply to an empty project.
+**Migrations now proven from scratch.** The earlier caveat (that `db push`
+reported "up to date" without applying anything observable) is resolved. CI run
+`29783043418` built an empty Postgres and applied all four in order:
 
-Migration files are named `0001_`/`0002_` rather than Supabase's usual
-timestamp format. The CLI accepted them, but the ordering column rendered oddly
-in `migration list`; consider renaming to timestamps before adding a third.
+```
+Applying migration 0001_initial_schema.sql...
+Applying migration 0002_storage.sql...
+Applying migration 0003_grants.sql...
+Applying migration 0004_service_role_grants.sql...
+```
 
-Database state, confirmed **behaviourally** against the live project. Note the
-distinction: no `pg_catalog` query was run (there is no local `psql` and
-`supabase db dump` needs Docker), so these are observed outcomes, not catalog
-reads. Behaviour is the stronger evidence of the two, but the wording matters.
+then ran the 8 RLS tests against it: `passed=8 failed=0 skipped=0`.
+
+CI also performs the one `pg_catalog` read that was previously impossible
+locally (no Docker, no `psql`), and it passes:
+`storage.objects relrowsecurity = t`. That confirms RLS is genuinely enabled on
+the storage table, which 0002 deliberately does not try to enable itself.
+
+Migration files are named `0001_`–`0004_` rather than Supabase's usual timestamp
+format. The CLI accepts them and applies them in the right order, but the
+ordering column renders oddly in `migration list`; consider timestamps for
+Stage 1's migrations.
+
+Database state, confirmed behaviourally against the live project:
 
 - All four tables exist; `business-assets` bucket exists with `public = false`
   (queried via the REST API).
@@ -147,7 +161,9 @@ An adversarial review was run against the whole of Stage 0. Verdict was
   regression to the policies would ever be caught. Fixed by adding a second CI
   job (`rls`) that boots the local Supabase stack via Docker, applies the
   migrations, asserts `storage.objects` has RLS on, runs the suite, and then
-  **fails if any test in it skipped**.
+  **fails if any test in it skipped**. That job has since run green, and it is
+  what caught the missing-GRANT defect below — the review's most valuable
+  finding by a distance.
 - 🟡 **`safeNextPath()` open redirect.** `/\evil.com` and `/<tab>/evil.com`
   both passed the old prefix checks; browsers normalize `\`→`/` and strip
   tab/newline before parsing, turning both into protocol-relative absolute
@@ -167,8 +183,41 @@ value pasted into a client file.
 
 ## Found by executing (not by review)
 
-Applying the migrations and running the suite for real surfaced one defect that
-static review had missed:
+### The schema was not portable — missing GRANTs (caught only by CI)
+
+The most important defect in Stage 0, and neither static review nor the hosted
+project could have found it. It took two CI runs to fully clear.
+
+**Row Level Security and SQL privileges are independent gates.** A row is
+reachable only when both allow it: a `GRANT` decides whether a role may touch
+the table at all, a policy decides which rows. `0001` created every table and
+policy but issued no `GRANT`.
+
+Against the hosted Supabase project this still worked, because Supabase ships
+default privileges on `public` that auto-grant `anon`, `authenticated`, and
+`service_role` on newly created tables. Every local check passed. Against a
+database built from these migrations alone, nothing was granted:
+
+- run 1 → `permission denied for table businesses` (role `authenticated`) → `0003`
+- run 2 → `business cleanup failed: permission denied for table businesses`
+  (role `service_role`) → `0004`
+
+The second is the subtler one: `service_role` carries BYPASSRLS, which is easy
+to read as "has full access". It does not — BYPASSRLS skips the _row filter_
+only, and confers no table privilege.
+
+**The lesson worth carrying into Stage 1:** the hosted project silently
+compensates for a missing grant, so a migration can be broken and every local
+signal still green. Any new table needs an explicit grant in the same migration,
+and CI's from-scratch apply is the only thing that will tell you otherwise.
+
+Grants are least-privilege and mirror the policies: no DELETE for
+`authenticated` anywhere, no write on `internal_roles`, nothing at all for
+`anon`.
+
+### Smaller findings
+
+Applying the migrations and running the suite for real surfaced these too:
 
 - **RLS test cleanup leaked a user on every run.** `afterAll` deleted user A
   while A was still `created_by` on a business, and `businesses.created_by` is
@@ -196,20 +245,29 @@ onboarding any real business.
 
 ## Not verified — remaining gaps
 
-1. **The `rls` CI job has never executed**, because there is no git remote yet.
-   The workflow is written but unproven; expect to debug the YAML on first push.
-   This is now the single largest untested piece of Stage 0.
-2. **The "confirm your email" sign-up branch is unreachable while confirmation
+Both previous blocking gaps are now closed: CI has run, and the migrations have
+been proven against an empty database. What remains is minor and none of it
+blocks Stage 1.
+
+1. **The "confirm your email" sign-up branch is unreachable while confirmation
    is off.** The code path exists and returns the right message, but it has not
-   been exercised. It will matter the moment confirmation is turned back on.
-3. **No `pg_catalog` inspection was performed** — no local `psql`, and
-   `supabase db dump` requires Docker. Policy and `relrowsecurity` state is
-   inferred from behaviour, which is strong evidence but not a direct read. If
-   you want certainty, run the queries in the Supabase SQL editor.
-4. **Only the happy paths of storage were probed.** Malformed object paths (no
-   folder segment, non-UUID first segment) rely on
-   `storage_object_business_id()` returning null rather than raising; that
-   branch has not been hit with real input.
+   been exercised. It becomes live the moment confirmation is turned back on —
+   see `docs/PRODUCTION-CHECKLIST.md`.
+2. **Storage policies were probed only on well-formed paths.** Malformed object
+   keys (no folder segment, non-UUID first segment) rely on
+   `storage_object_business_id()` returning null rather than raising. The
+   defensive branch is written and commented but has not been hit with real
+   input. Worth a test in Stage 1, when there is an upload path.
+3. **Policy definitions have not been read from `pg_catalog`.** CI reads
+   `relrowsecurity` for `storage.objects` only. The four public tables are
+   verified behaviourally — 8 RLS tests on a from-scratch database — which is
+   strong evidence, but nobody has diffed the live policy list against 0001.
+4. **Only one CI run has been green.** The workflow needed two fixes to get
+   there; treat it as young. In particular, `supabase/setup-cli@v1` emits a
+   Node 20 deprecation warning that will eventually become an error.
+5. **No branch protection on `main`.** Anyone with write access can push
+   straight past CI. Worth enabling "require status checks" now that both jobs
+   are known-green.
 
 ## Decisions not yet reflected elsewhere
 
@@ -243,32 +301,47 @@ onboarding any real business.
 
 ## Known blockers or risks
 
-- Supabase development project credentials still need to be created and placed
-  in `.env.local`. Nothing has been pointed at a real project yet.
-- Git is not initialized in this working copy. No commit has been made.
-- GitHub repository and branch protection are not configured; CI has never run.
+No blockers. Open risks:
+
+- **Email confirmation is OFF.** The one item that must not reach production
+  unnoticed. Tracked in `docs/PRODUCTION-CHECKLIST.md`.
 - `npm audit` reports 2 moderate advisories, both from a transitive `postcss`
   inside `next`. The only offered fix downgrades Next.js to v9. Left as-is;
   recheck when Next releases a patched build.
 - The `businesses.created_by` FK uses `on delete restrict`, so deleting an auth
   user who created a business will fail until the business is reassigned or
-  removed. This is deliberate but will need a real answer in a later stage.
+  removed. Deliberate, but account deletion needs a real answer before pilot.
+- The Supabase project is on the **Free** plan with a spend cap. Fine for a
+  pilot; understand the quota before real customer assets land.
+- Local Supabase CLI is v2.98.2 (latest v2.109.1). CI pins `latest`, so the two
+  can drift. Not currently causing trouble.
 
 ## Exact next task
 
-Stage 0 is done. Before Stage 1:
+Stage 0 is complete. Begin Stage 1 (`docs/stages/stage-1.md`): business
+workspace creation, editable onboarding, editable brand profile, private asset
+upload, asset library.
 
-1. `git init`, commit, push to a private GitHub repo. Confirm both CI jobs pass
-   — in particular that `rls` boots the Supabase stack and does **not** report
-   skipped tests. That is the first real run of that workflow.
-2. Grant yourself an operator role so you can reach `/operator`:
-   `insert into internal_roles (user_id, role) values ('<your uuid>', 'admin');`
-   from the SQL editor (no client can do this — that is the point).
-3. Begin Stage 1 (`docs/stages/stage-1.md`): business workspace creation,
-   editable onboarding, brand profile, private asset upload, asset library.
+Carry these forward into Stage 1:
 
-Already done, do not repeat: migrations are applied, email confirmation is off,
-and the database is clean (0 users, 0 businesses, 0 internal_roles).
+1. **Every new table needs an explicit `GRANT` in the same migration** —
+   `authenticated` scoped to what its policies allow, `service_role` full DML.
+   The hosted project hides a missing grant; only CI's from-scratch apply
+   catches it. See "Found by executing" above.
+2. **Every new customer-data table needs RLS plus a test in `tests/rls.test.ts`
+   proving cross-business access is blocked.** An unprotected table is the most
+   likely way this product leaks one customer's data to another.
+3. Stage 1 is where the storage policies finally get real upload/download
+   coverage, including malformed paths (gap 2 above).
+
+Optional housekeeping: enable branch protection on `main` requiring both CI
+jobs, and grant yourself an operator role to reach `/operator`:
+`insert into internal_roles (user_id, role) values ('<your uuid>', 'admin');`
+from the SQL editor — no client can do this, which is the point.
+
+Already done, do not repeat: migrations applied (remote and CI), email
+confirmation off, duplicate org deleted, repo pushed, both CI jobs green,
+database clean (0 users, 0 businesses, 0 internal_roles).
 
 ## Schema or contract changes requiring review
 
