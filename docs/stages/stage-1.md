@@ -3,7 +3,6 @@
 **Session opener:** "Read docs/stages/stage-1.md and CLAUDE.md. Scaffold the repo exactly as specified. Plan first, show me the plan before executing."
 
 ## 1.1 Folder tree (create exactly this)
-
 ```
 /app                  # routes (R leads later; scaffold auth + shell only)
 /components           # R's domain; empty + ui/ placeholder
@@ -19,7 +18,6 @@
 ```
 
 ## 1.2 Database — run as initial Supabase migration
-
 ```sql
 create table businesses (
   id uuid primary key default gen_random_uuid(),
@@ -120,81 +118,42 @@ create table credit_ledger (
 ```
 
 ## 1.3 Contracts (/contracts/index.ts — initial law)
-
 ```ts
 import { z } from "zod";
-export const Goal = z.enum(["foot_traffic", "dms", "bookings", "brand"]);
+export const Goal = z.enum(["foot_traffic","dms","bookings","brand"]);
 export const BrandProfile = z.object({
-  businessId: z.string().uuid(),
-  offer: z.string(),
-  audience: z.string(),
-  tone: z.string(),
-  colors: z.array(z.string()),
-  logoUrl: z.string().url().nullable(),
-  facts: z.array(z.string()).min(5),
-  goal: Goal,
-});
-export const Triage = z.object({
-  feasible: z.boolean(),
-  counterOffer: z.string().nullable(),
-  reason: z.string(),
-});
+  businessId: z.string().uuid(), offer: z.string(), audience: z.string(),
+  tone: z.string(), colors: z.array(z.string()), logoUrl: z.string().url().nullable(),
+  facts: z.array(z.string()).min(5), goal: Goal });
+export const Triage = z.object({ feasible: z.boolean(),
+  counterOffer: z.string().nullable(), reason: z.string() });
 export const ShotSpec = z.object({ idx: z.number(), spec: z.string() });
-export const ScenePlan = z.object({
-  idx: z.number(),
-  description: z.string(),
-  motion: z.string(),
-  keyframeInstruction: z.string(),
-  overlayText: z.string().nullable(),
-  durationMs: z.number(),
-});
-export const ProgressEvent = z.object({
-  projectId: z.string().uuid(),
-  step: z.string(),
-  sceneIdx: z.number().nullable(),
-  status: z.enum(["started", "done", "retrying", "failed"]),
-  message: z.string(),
-});
-export const PostKit = z.object({
-  caption: z.string(),
-  hashtags: z.array(z.string()),
+export const ScenePlan = z.object({ idx: z.number(), description: z.string(),
+  motion: z.string(), keyframeInstruction: z.string(), overlayText: z.string().nullable(),
+  durationMs: z.number() });
+export const ProgressEvent = z.object({ projectId: z.string().uuid(),
+  step: z.string(), sceneIdx: z.number().nullable(),
+  status: z.enum(["started","done","retrying","failed"]), message: z.string() });
+export const PostKit = z.object({ caption: z.string(), hashtags: z.array(z.string()),
   hooks: z.array(z.string()).length(3),
-  audioRec: z
-    .object({
-      name: z.string(),
-      bpm: z.number(),
-      deepLink: z.string().url(),
-      syncNote: z.string(),
-    })
-    .nullable(),
-  postTime: z.string(),
-});
+  audioRec: z.object({ name: z.string(), bpm: z.number(), deepLink: z.string().url(),
+    syncNote: z.string() }).nullable(), postTime: z.string() });
 ```
 
 ## 1.4 Model client (lib/models/client.ts — the ONLY door to model APIs)
-
 ```ts
-type GenArgs = {
-  step: string;
-  provider: "fal" | "anthropic" | "higgsfield" | "elevenlabs";
-  model: string;
-  input: unknown;
-  projectId?: string;
-  retryOf?: string;
-};
-export async function generate(
-  args: GenArgs,
-): Promise<{ output: unknown; costCents: number; generationId: string }>;
+type GenArgs = { step: string; provider: "fal"|"anthropic"|"higgsfield"|"elevenlabs";
+  model: string; input: unknown; projectId?: string; retryOf?: string };
+export async function generate(args: GenArgs): Promise<{ output: unknown;
+  costCents: number; generationId: string }>
 // - dispatches to provider adapter
 // - computes cost (per-model $/sec table in router.ts, seeded from Stage 0)
 // - ALWAYS inserts a `generations` row (even on failure, accepted=null until QC)
 // - throws typed errors; never silently swallows
 ```
-
 `router.ts`: `pickModel(step, tier: "standard"|"premium"|"demo")` reading a config object populated from Stage 0's verdict.
 
 ## 1.5 Harness setup checklist
-
 - Inngest: client + `hello.ts` function proving local dev + event send works.
 - R2: `uploads/ keyframes/ clips/ finals/` buckets; `signedUploadUrl()` + `signedGetUrl()` helpers.
 - Auth: Supabase Google OAuth + magic link; `/login`, session middleware.
@@ -205,5 +164,4 @@ export async function generate(
 - CI (GitHub Action): typecheck + lint on every PR.
 
 ## Acceptance
-
 □ `npm run dev` clean, auth round-trips □ migration applied; RLS verified (user B cannot read user A's business) □ test `generate()` call writes a `generations` row with cost □ Inngest hello function fires locally □ hook demonstrably bounces a type error □ `/wrap-up` runs end-to-end once □ CI green on a trivial PR

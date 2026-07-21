@@ -17,21 +17,17 @@ AI social marketing for small businesses (full content engine: images + short vi
 11. **The Rocket agent (`lib/agent`) orchestrates; it never builds prompts.** One persistent agent per business holds the living Brand Profile + history, talks to the owner, and routes intent (guided project / quick-ask / tweak / V2 plan). It decides WHAT and WITH WHAT CONTEXT; `lib/translation` decides HOW to phrase; the pipeline executes. Concierge phase = founders ARE the agent (manual).
 
 ## Stack
-
 Next.js 15 App Router · TS strict · Tailwind · Supabase (Postgres/Auth/RLS) · Inngest (all pipelines/crons/progress events) · Remotion (assembly + overlays) · Cloudflare R2 (originals NEVER overwritten) · **direct model APIs (Kling/Veo/Wan/Nano Banana — code control; fal OK as early shortcut, trivial swap)** · Anthropic API · Stripe · Framer Motion. Higgsfield = hand-run R&D sandbox + research fallback only, NOT the backend.
 
 ## Repo map & lanes (soft — leads, not walls)
-
 - `/lib/translation`, `/lib/agent`, `/lib/pipeline`, `/lib/models`, `/lib/billing`, `/inngest`, `/lib/db`, `/app/admin` — **A leads** (functionality + operator UI)
 - `/app` (owner-facing), `/components`, `/styles`, `docs/design-refs/` — **R leads** (UI/design; some functionality crossover expected)
 - `/contracts` — Zod schemas = LAW. Changes need both builders. Flag any cross-lane edit in HANDOFF.md.
 
 ## Session protocol
-
 `git pull` → read HANDOFF.md → read your stage in STAGES.md → build → acceptance boxes → `/wrap-up`. One stage per session. `/clear` between tasks. UI sessions: design-refs in, Playwright screenshot-compare out.
 
 ## Planning & agent policy (calibrated — no plan theater)
-
 - **Plan mode ONLY when:** touching >5 files, changing schema or `/contracts`, integrating an unfamiliar library, anything in `lib/pipeline`/`lib/translation`/`lib/agent`, **OR any RLS policy or cost-ledger change regardless of file count** (data-leak / silent-money-loss blast radius). Everything else: just do it — the hooks verify.
 - **Protect the main context.** Delegate context-heavy side work to subagents that return summaries: "research the Remotion API for X and report back," "review this diff for security issues," "write tests for these contracts." The main session keeps building; the subagent burns its own context, not yours.
 - **Parallel subagents:** parallel is fine when lanes don't overlap — separate worktrees or non-shared folders can build simultaneously. The only hard ban: two agents writing the SAME files/folder at once, or anyone editing `/contracts` while another writes against it. Read-only tasks (research, review, test-drafting) always parallelize freely.
@@ -41,23 +37,18 @@ Next.js 15 App Router · TS strict · Tailwind · Supabase (Postgres/Auth/RLS) �
 - **The vision judge must be Claude, never Gemini** — Nano Banana is Gemini-based; a Gemini judge shows self-preference bias on its own output. Calibrate the judge against founders' blind grades (Cohen's kappa > 0.6) BEFORE trusting it; version the rubric; recalibrate quarterly.
 
 ## Git
-
 One branch per stage (`stage-N-name`) · squash-merge · auto-delete branches · main always green · `/wrap-up` = checks → commit → push → PR → merge if green → update HANDOFF.md.
 
 ## Verification loops
-
 PostToolUse hook: typecheck + lint on every edit (fix in-session) · `npm run golden-set` after any pipeline/prompt/recipe change · Playwright screenshots vs design-refs for UI.
 
 ## Conventions
-
 Zod at every boundary; no `any` · secrets server-side only · Inngest steps small + idempotent + emit `project.step.progress` · costs in integer cents, durations in ms · friendly user-facing errors, raw errors to logs · originals in R2 are immutable.
 
 ## Commands
-
 `npm run dev` · `typecheck` · `lint` · `test` · `golden-set` · `bake-off`
 
 ## Harness
-
 Plugins: typescript-lsp, frontend-design, commit-commands, code-review, superpowers, context7. Playwright: use the **CLI** (~4x fewer tokens than the MCP; saves YAML snapshots to disk). MCP: Supabase (DEV keys only). **GitHub: use `gh` CLI, NOT the MCP** (~17x cheaper + prompt-injection surface). Stripe at Stage 9 (prefer Stripe CLI + skill over MCP). Don't add servers — context cost is the dominant concern; 3 servers not 13. Run `/checkup` periodically to prune unused skills/MCPs.
 
 **Native loops (use these, not bash Ralph loops):** `/goal <condition>` — works until a SEPARATE evaluator model verifies the condition (built-in reward-hack defense); `/loop` — polling; `/batch` — fan a mechanical change across worktrees. Only wire loops to real verifiers (typecheck/lint/test/screenshot/golden-set). Set `--max-iterations` + a budget guard on any unattended loop.

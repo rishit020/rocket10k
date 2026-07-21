@@ -1,6 +1,5 @@
 # ROCKET — Product Requirements Document (Merged Final)
-
-_Working title (trademark/domain check before public launch). v3.0 — July 2026. Purpose: foundation the product + give Claude Code context. Synthesis of three founder drafts (Akshar = execution/strategy, Rishit = competitive grounding/positioning, Mahin = GTM/domain). Research protocol lives in a separate `RESEARCH.md` (Akshar + Mahin)._
+*Working title (trademark/domain check before public launch). v3.0 — July 2026. Purpose: foundation the product + give Claude Code context. Synthesis of three founder drafts (Akshar = execution/strategy, Rishit = competitive grounding/positioning, Mahin = GTM/domain). Research protocol lives in a separate `RESEARCH.md` (Akshar + Mahin).*
 
 ---
 
@@ -9,7 +8,6 @@ _Working title (trademark/domain check before public launch). v3.0 — July 2026
 Rocket is an **AI social media employee for small businesses**, delivered as SaaS. A business connects its website + social accounts, gives basic brand info, and uploads/selects real photos and clips. Rocket generates branded images, short-form videos, motion graphics, captions, hooks, and post ideas. The owner edits, approves, schedules, and publishes from one simple platform.
 
 **Two modes:**
-
 - **Create Mode** — owner requests something specific ("make a reel promoting our weekend special using these photos") -> Rocket returns ready-to-post options.
 - **Autopilot Mode** — Rocket proactively prepares a weekly content plan ("here are your four posts for next week — approve, edit, regenerate, or schedule").
 
@@ -23,7 +21,7 @@ Rocket is an **AI social media employee for small businesses**, delivered as Saa
 
 AI can already make high-quality images, video, motion graphics, captions, and ads. But small-business owners: don't know which tools to use, don't want to learn creative software, can't prompt well, don't know what to make, can't keep brand consistency, struggle to post regularly, won't juggle disconnected tools, and can't justify an agency.
 
-**The thesis is NOT "invent a new model or category."** It's: _existing AI creative + social tools prove the workflow works — Rocket packages it more simply, makes AI video meaningfully better, and distributes it directly to small businesses that haven't adopted these tools._ The moat is not model access (a commodity behind our abstraction) — it's onboarding, workflow, brand context, the clean pipeline, distribution, billing, approvals, and recurring usage.
+**The thesis is NOT "invent a new model or category."** It's: *existing AI creative + social tools prove the workflow works — Rocket packages it more simply, makes AI video meaningfully better, and distributes it directly to small businesses that haven't adopted these tools.* The moat is not model access (a commodity behind our abstraction) — it's onboarding, workflow, brand context, the clean pipeline, distribution, billing, approvals, and recurring usage.
 
 ---
 
@@ -36,7 +34,7 @@ AI can already make high-quality images, video, motion graphics, captions, and a
 
 **Rocket is NOT:** a traditional agency; a manual video-editing service; a general chatbot; a complex creative suite; a CRM/marketing-automation platform; a tool for professional creators; a thin interface exposing model settings. Rocket hides technical complexity and completes the workflow for the customer.
 
-**Competitive grounding (validated patterns Rocket borrows):** Predis (brand-aware generation, editable content, approvals, calendars, multi-platform publish); Vendasta Social AI (recurring proactive planning, conversational revisions, auto-scheduling); HighLevel ("AI employee" framing, not "access to AI models"); Higgsfield (image-to-video, motion control, cinematic movement, unified creative engine — which Rocket _simplifies_ for non-technical owners); Ocoya (simple create/schedule/publish, accessible pricing). **Copy patterns/workflows/categories only — never proprietary code, branding, names, copyrighted assets, exact marketing language, or a confusingly similar UI.**
+**Competitive grounding (validated patterns Rocket borrows):** Predis (brand-aware generation, editable content, approvals, calendars, multi-platform publish); Vendasta Social AI (recurring proactive planning, conversational revisions, auto-scheduling); HighLevel ("AI employee" framing, not "access to AI models"); Higgsfield (image-to-video, motion control, cinematic movement, unified creative engine — which Rocket *simplifies* for non-technical owners); Ocoya (simple create/schedule/publish, accessible pricing). **Copy patterns/workflows/categories only — never proprietary code, branding, names, copyrighted assets, exact marketing language, or a confusingly similar UI.**
 
 ---
 
@@ -81,7 +79,6 @@ Build **one horizontal product** (onboarding, generation, video, image, captions
 ## 8. Supported content (the full engine)
 
 Three co-equal content categories in the product (study measures only the video slice — see RESEARCH.md):
-
 1. **Branded image posts** — promos, product highlights, announcements, offers, testimonials (real only), educational, simple carousels.
 2. **Short-form video (the differentiator)** — Reels/TikTok/Shorts, product videos, transformations, before-and-afters (real only), promos, image-to-video, montages.
 3. **Motion graphics** — animated offers, text-led promos, event announcements, price/service highlights, logo animations, kinetic typography.
@@ -97,9 +94,9 @@ Rocket is **real-asset-first for anything representational, and may generate dec
 - **AI may generate DECORATIVE elements** (no viewer treats them as a factual claim): motion graphics, kinetic typography, animated text/price/offer callouts, backgrounds, transitions, effects, overlays, logo animations.
 - **AI may NOT fabricate REPRESENTATIONAL content** (viewers treat it as "this is what I'll get"): the business's products, food, physical space, staff/people, work results, before-and-afters. These MUST be grounded in real business footage.
 
-**The test:** _would a customer feel deceived if they knew this specific element was AI-generated?_ Animated "WEEKEND SALE" swoosh -> no, fine. A generated burger the restaurant doesn't serve -> yes, forbidden. Kinetic typography of a real price -> fine. A generated "customer" giving a testimonial -> never.
+**The test:** *would a customer feel deceived if they knew this specific element was AI-generated?* Animated "WEEKEND SALE" swoosh -> no, fine. A generated burger the restaurant doesn't serve -> yes, forbidden. Kinetic typography of a real price -> fine. A generated "customer" giving a testimonial -> never.
 
-Rocket must NEVER fabricate: fake testimonials, products/services not offered, misleading before-and-afters, fake customers-as-real, false outcomes. **Why this exact line:** (1) false-advertising liability attaches to representational claims, not decoration; (2) authenticity is the brand promise; (3) research integrity — the video study measures _enhancement_, so representational fabrication would muddy the AI-vs-raw comparison.
+Rocket must NEVER fabricate: fake testimonials, products/services not offered, misleading before-and-afters, fake customers-as-real, false outcomes. **Why this exact line:** (1) false-advertising liability attaches to representational claims, not decoration; (2) authenticity is the brand promise; (3) research integrity — the video study measures *enhancement*, so representational fabrication would muddy the AI-vs-raw comparison.
 
 ---
 
@@ -127,7 +124,7 @@ The smart custom layer that makes Rocket feel like an employee, not a generate b
 
 ## 12. Operator-assisted phase (early)
 
-The early product is partially manual behind the scenes. The customer still uses Rocket software (account, onboarding, upload, request, review, revise, download). Founders may manually select models, refine prompts, reject bad generations, assemble hard outputs, repair errors, do final QC. **Temporary.** Every manual op is tracked to learn: which steps repeat, which to automate, where generation fails, time per customer, cost per output. _The customer buys access to Rocket, not founder hours._
+The early product is partially manual behind the scenes. The customer still uses Rocket software (account, onboarding, upload, request, review, revise, download). Founders may manually select models, refine prompts, reject bad generations, assemble hard outputs, repair errors, do final QC. **Temporary.** Every manual op is tracked to learn: which steps repeat, which to automate, where generation fails, time per customer, cost per output. *The customer buys access to Rocket, not founder hours.*
 
 ---
 
@@ -153,17 +150,16 @@ Each gets: Rocket account, brand onboarding, Create Mode access, a defined numbe
 - **V1 — Self-serve creation SaaS:** automated onboarding, better asset library, image/video/motion-graphics generation, editing/regeneration, content calendar, scheduling, subscriptions.
 - **V1.5 — Autopilot:** automatic weekly suggestions, weekly draft generation, asset requests, batch approval, publishing, basic analytics, learning from approvals/rejections.
 - **V2 — AI social media employee:** proactive planning, trend research, competitor research, stronger analytics, performance-informed recommendations, conversational control, monthly reports, multi-platform optimization.
-- **V3 — broader AI marketing employee** (only after retention on social content): email, paid ads, lead follow-up, reputation, reactivation, websites, broader automation. _Guarded — this is the scope-creep to resist until social content is proven._
+- **V3 — broader AI marketing employee** (only after retention on social content): email, paid ads, lead follow-up, reputation, reactivation, websites, broader automation. *Guarded — this is the scope-creep to resist until social content is proven.*
 
 ---
 
 ## 16. Pricing hypotheses (test, don't fix before data)
 
 Differentiator across tiers = **how much the owner does vs. how much Rocket does** (you drive -> co-pilot -> autopilot):
-
-- **Starter \$99/mo** — one business, limited generations, branded images, limited short videos, captions, downloads, basic scheduling. _("make content")_
-- **Growth \$199/mo** — more image+video generations, content calendar, stronger brand memory, more connected accounts, faster generation, additional revisions, basic Autopilot. _("manage content")_
-- **Autopilot \$299/mo** — weekly content generation, approval queue, scheduling, performance summaries, priority quality, minimal owner involvement. _("it runs itself")_
+- **Starter \$99/mo** — one business, limited generations, branded images, limited short videos, captions, downloads, basic scheduling. *("make content")*
+- **Growth \$199/mo** — more image+video generations, content calendar, stronger brand memory, more connected accounts, faster generation, additional revisions, basic Autopilot. *("manage content")*
+- **Autopilot \$299/mo** — weekly content generation, approval queue, scheduling, performance summaries, priority quality, minimal owner involvement. *("it runs itself")*
 
 Don't win on being cheapest (low-priced tools exist). Charge for creative work + time replaced. Mechanics: premium render = more slots; first regen free then fractional; QC failures refund; demo capped/absorbed; daily circuit breaker; never unlimited. Track generation cost per output against price from day one.
 
@@ -207,7 +203,7 @@ Next.js 15 (App Router); TypeScript strict; Tailwind; Supabase (Postgres/Auth/RL
 
 ## 22. Research (pointer)
 
-A controlled study — _does AI-enhanced video increase engagement + purchase intention vs. raw video for small businesses, and does it differ across verticals?_ — runs on a **frozen product version** under a **separately approved protocol**. Product-development pilot data is NOT automatically formal experimental data. **The product build does not wait on the study.** Full protocol, design, ISEF/IRB, and timeline: RESEARCH.md (Akshar + Mahin).
+A controlled study — *does AI-enhanced video increase engagement + purchase intention vs. raw video for small businesses, and does it differ across verticals?* — runs on a **frozen product version** under a **separately approved protocol**. Product-development pilot data is NOT automatically formal experimental data. **The product build does not wait on the study.** Full protocol, design, ISEF/IRB, and timeline: RESEARCH.md (Akshar + Mahin).
 
 ---
 

@@ -2,3 +2,13 @@
 node_modules/
 coverage/
 package-lock.json
+
+# Founder-authored source documents. These are inputs to the build, not
+# artifacts of it — Prettier reformatting them creates spurious diffs against
+# the originals and rewrites the code samples inside the specs.
+CLAUDE.md
+docs/PRD.md
+docs/STAGES.md
+docs/HANDOFF.md
+docs/RESEARCH.md
+docs/stages/
