@@ -11,7 +11,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "bake-off": "tsx scripts/bake-off/run.ts",
+    "bake-off:score": "tsx scripts/bake-off/score.ts",
+    "bake-off:report": "tsx scripts/bake-off/report.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.8.0",
@@ -31,6 +34,7 @@
     "eslint-config-next": "16.2.10",
     "prettier": "^3.6.2",
     "tailwindcss": "^4",
+    "tsx": "^4.23.1",
     "typescript": "^5",
     "vitest": "^3.2.4"
   }

@@ -29,3 +29,8 @@ coverage/
 # Supabase local runtime
 supabase/.branches/
 supabase/.temp/
+
+# Research protocol — marked "Akshar + Mahin only", deliberately not in the
+# shared repo. Keep a local copy if you need it; do not commit.
+RESEARCH.md
+docs/RESEARCH.md

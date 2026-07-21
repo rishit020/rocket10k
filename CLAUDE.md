@@ -1,172 +1,63 @@
-# CLAUDE.md
+# CLAUDE.md — Rocket (working title)
 
-## Project
+AI social marketing for small businesses (full content engine: images + short video + motion graphics; VIDEO enhancement is the differentiator). Pipeline-first build. Research/ISEF protocol lives in RESEARCH.md (Akshar + Mahin only) — not part of these shared docs. V1a = generation pipeline + operator admin (concierge clients served through it). V1b = owner-facing app on the same pipeline. Spec: `docs/PRD.md` (FINAL synthesis). Plan: `docs/STAGES.md`. Read `docs/HANDOFF.md` first, every session.
 
-Rocket is an AI-powered social media content SaaS for small businesses.
+## Golden rules (never violate)
 
-The long-term product is an AI social media employee. The immediate goal is much smaller: ship an operator-assisted product that lets a real business complete this workflow:
+1. **Grounded generation.** Every piece of content — video AND images, guided AND quick-ask — derives from real photos/clips the business provided. Nothing invented from scratch. **Every generation requires BOTH a photo/clip (raw material) AND text intent (the instruction)** — models can't reliably guess intent from a photo alone; missing either → quality drops to slop, so both are required (in the full product, text intent = owner request + brand context).
+2. **Beautify, never fabricate (the authenticity line).** AI may generate DECORATIVE elements freely (motion graphics, kinetic typography, animated callouts, backgrounds, transitions, effects, logo animations). AI may NOT fabricate REPRESENTATIONAL content (the business's products/food/space/people/results — must be grounded in real footage). Test: "would a customer feel deceived if they knew THIS element was AI-generated?" Legal + trust + research integrity. Full detail: PRD §9.
+3. **The owner's firewall is the finished piece.** No storyboard approvals. QC is internal: Claude-vision per scene, ≤2 auto-retries, Ken-Burns fallback — never ship garbage, never block.
+4. **One translation layer.** `lib/translation` is the ONLY code that constructs generation prompts (intent + Brand Profile → two-layer system prompt). Nothing else builds prompts. Ever.
+5. **Every model call is metered.** All fal/Anthropic/ElevenLabs calls go through `lib/models/client.ts` → `generations` row (model, seconds, cost, retries, accepted). Slot check + per-client daily COGS circuit breaker enforced before any paid job.
+6. **The video model never draws text.** All text = Remotion overlay layer.
+7. **No copyrighted audio in the system.** No hosting/streaming/previewing. Trending audio = deep link + sync note in the post kit.
+8. **Taste lives in data, not code.** Recipes, rubrics, banned phrases, presets, thresholds = DB rows edited via admin.
+9. **Golden gate.** Owner-facing launch is blocked until the golden set passes (PRD §7.5). Operator/concierge use is allowed earlier — founders ARE the QC there.
+10. **Traceability.** Every output traces original photo → enhanced still → scene → render, with per-stage cost.
+11. **The Rocket agent (`lib/agent`) orchestrates; it never builds prompts.** One persistent agent per business holds the living Brand Profile + history, talks to the owner, and routes intent (guided project / quick-ask / tweak / V2 plan). It decides WHAT and WITH WHAT CONTEXT; `lib/translation` decides HOW to phrase; the pipeline executes. Concierge phase = founders ARE the agent (manual).
 
-1. Create an account.
-2. Create a business workspace.
-3. Confirm a brand profile.
-4. Upload business assets.
-5. Submit a content request.
-6. Receive a finished image or short video from an internal operator.
-7. Approve it, request one revision, or download it.
+## Stack
 
-This complete workflow matters more than model novelty, automation, visual polish, or feature count.
+Next.js 15 App Router · TS strict · Tailwind · Supabase (Postgres/Auth/RLS) · Inngest (all pipelines/crons/progress events) · Remotion (assembly + overlays) · Cloudflare R2 (originals NEVER overwritten) · **direct model APIs (Kling/Veo/Wan/Nano Banana — code control; fal OK as early shortcut, trivial swap)** · Anthropic API · Stripe · Framer Motion. Higgsfield = hand-run R&D sandbox + research fallback only, NOT the backend.
 
-## Source of truth
+## Repo map & lanes (soft — leads, not walls)
 
-Read these files in order before meaningful work:
-
-1. `docs/HANDOFF.md`
-2. `docs/PRD.md`
-3. `docs/STAGES.md`
-4. The active stage file under `docs/stages/`
-5. `docs/ARCHITECTURE-FUTURE.md` only when evaluating deferred systems
-
-When documents conflict, follow this priority:
-
-1. The active stage acceptance criteria
-2. `docs/PRD.md`
-3. `docs/STAGES.md`
-4. `docs/ARCHITECTURE-FUTURE.md`
-
-Do not silently expand scope. Flag conflicts before implementation.
-
-## Current product strategy
-
-Rocket is horizontal software sold through narrow vertical campaigns. Build one reusable product, but onboard and sell to one business category at a time.
-
-The current version is operator-assisted SaaS. Customers use a standardized product workflow. Founders may manually create, repair, or upload outputs behind the scenes. Manual work is acceptable when it helps Rocket ship and learn. Open-ended agency work is not.
-
-## Non-negotiable product rules
-
-1. Complete the core loop before adding adjacent features.
-2. Use authentic business assets whenever content represents a real product, service, person, location, result, or inventory item.
-3. Decorative backgrounds, typography, transitions, effects, and abstract visual elements may be generated when they do not create a misleading factual claim.
-4. Do not fabricate testimonials, customers, services, products, transformations, or business outcomes.
-5. Hide model and infrastructure complexity from customers.
-6. Preserve original uploaded assets. Never overwrite an original object.
-7. Keep secrets and provider keys server-side.
-8. Enforce authorization in the database with Row Level Security, not only in the UI.
-9. Use typed validation at system boundaries.
-10. Never claim completion if type checks, linting, tests, migrations, or builds fail.
-
-## Immediate technical stack
-
-Use the smallest reliable stack that supports the current milestone:
-
-- Next.js App Router
-- TypeScript with strict mode
-- Tailwind CSS
-- Supabase Auth
-- Supabase Postgres
-- Supabase Storage
-- Zod
-- A lightweight test setup appropriate for the code being added
-- GitHub Actions for type checking, linting, tests, and build validation
-- Vercel for deployment when the application is ready
-
-Do not introduce Inngest, Remotion, Stripe, Cloudflare R2, Redis, a separate backend service, vector databases, or multiple model providers during the operator-assisted stages unless the active stage explicitly requires them.
-
-## Engineering standards
-
-### Scope
-
-- Choose the smallest implementation that satisfies the active stage.
-- Do not create speculative abstractions.
-- Do not add empty folders for future systems.
-- Do not refactor unrelated working code.
-- Preserve working behavior unless the stage requires a change.
-
-### Architecture
-
-- Prefer server-side operations for privileged data access.
-- Keep domain logic out of React components where practical.
-- Put shared validation schemas in a clear shared module.
-- Keep database access centralized enough to audit authorization and error handling.
-- Store object paths or keys in the database, not expiring signed URLs.
-- Use integer cents for costs and integer minutes or milliseconds for measured durations.
-
-### Security
-
-- Enable Row Level Security on every customer-data table.
-- Write and test policies for customer access and internal operator access.
-- Never use a service-role key in client-side code.
-- Validate uploads by type and size.
-- Generate short-lived signed URLs for private assets.
-- Treat internal operator routes as privileged surfaces.
-
-### User experience
-
-Every implemented screen must handle:
-
-- loading
-- empty state
-- validation errors
-- permission errors
-- server errors
-- success confirmation
-
-Use clear language for non-technical small-business owners.
-
-### Testing and validation
-
-For every stage:
-
-1. Add or update tests for meaningful behavior.
-2. Run database migrations locally or in the configured development project.
-3. Run type checking.
-4. Run linting.
-5. Run tests.
-6. Run the production build.
-7. Record any unresolved failure in `docs/HANDOFF.md`.
-
-Tests should prioritize authorization, state transitions, validation, and the core user flow.
-
-## Git workflow
-
-- Work on one stage or one coherent task at a time.
-- Use a descriptive branch name such as `stage-0-foundation`.
-- Keep commits focused.
-- Do not commit secrets, `.env.local`, generated credentials, or private customer assets.
-- Before merging, ensure required checks pass.
-- Update `docs/HANDOFF.md` at the end of a meaningful work session.
+- `/lib/translation`, `/lib/agent`, `/lib/pipeline`, `/lib/models`, `/lib/billing`, `/inngest`, `/lib/db`, `/app/admin` — **A leads** (functionality + operator UI)
+- `/app` (owner-facing), `/components`, `/styles`, `docs/design-refs/` — **R leads** (UI/design; some functionality crossover expected)
+- `/contracts` — Zod schemas = LAW. Changes need both builders. Flag any cross-lane edit in HANDOFF.md.
 
 ## Session protocol
 
-At the start of each Claude Code session:
+`git pull` → read HANDOFF.md → read your stage in STAGES.md → build → acceptance boxes → `/wrap-up`. One stage per session. `/clear` between tasks. UI sessions: design-refs in, Playwright screenshot-compare out.
 
-1. Inspect the repository.
-2. Read `docs/HANDOFF.md`.
-3. Read the active stage file.
-4. Restate the objective and acceptance criteria.
-5. Identify the smallest implementation.
-6. List major files and schema changes before editing.
+## Planning & agent policy (calibrated — no plan theater)
 
-At the end of each session:
+- **Plan mode ONLY when:** touching >5 files, changing schema or `/contracts`, integrating an unfamiliar library, anything in `lib/pipeline`/`lib/translation`/`lib/agent`, **OR any RLS policy or cost-ledger change regardless of file count** (data-leak / silent-money-loss blast radius). Everything else: just do it — the hooks verify.
+- **Protect the main context.** Delegate context-heavy side work to subagents that return summaries: "research the Remotion API for X and report back," "review this diff for security issues," "write tests for these contracts." The main session keeps building; the subagent burns its own context, not yours.
+- **Parallel subagents:** parallel is fine when lanes don't overlap — separate worktrees or non-shared folders can build simultaneously. The only hard ban: two agents writing the SAME files/folder at once, or anyone editing `/contracts` while another writes against it. Read-only tasks (research, review, test-drafting) always parallelize freely.
+- **Context hygiene:** if the session starts forgetting earlier decisions, stop, `/wrap-up` what's done, `/clear`, resume from the stage doc — never push a degraded session to finish a stage.
+- **NEVER autonomously loop** (plan mode + human diff review only): Supabase RLS, Stripe/billing, the `lib/translation` prompt module, the LLM-judge rubric rows, the `generations` cost ledger / COGS breaker, schema/`/contracts`. Loops are fine for the test/refactor/lint work AROUND these. The rule: the verifier must be external to what the agent can edit — a Stop hook checks no test files were deleted (grep the diff).
+- **Mock layer is mandatory, build it FIRST (Stage 3):** no video provider has a test/sandbox mode — every Kling/Veo/Wan call bills. `lib/models` needs a `FixtureProvider` (canned clips on disk incl. a glitchy one to trigger QC retry + a wrong-aspect one to trigger Ken-Burns) behind `MOCK_MODE=1`. Real calls only in one flagged nightly smoke test, never on PR.
+- **The vision judge must be Claude, never Gemini** — Nano Banana is Gemini-based; a Gemini judge shows self-preference bias on its own output. Calibrate the judge against founders' blind grades (Cohen's kappa > 0.6) BEFORE trusting it; version the rubric; recalibrate quarterly.
 
-1. Run all validation commands.
-2. Summarize exactly what changed.
-3. State which acceptance criteria passed or failed.
-4. Record blockers and the next concrete task in `docs/HANDOFF.md`.
+## Git
 
-## Deferred systems
+One branch per stage (`stage-N-name`) · squash-merge · auto-delete branches · main always green · `/wrap-up` = checks → commit → push → PR → merge if green → update HANDOFF.md.
 
-The following are intentionally deferred until customer evidence justifies them:
+## Verification loops
 
-- automated image and video generation pipelines
-- multi-provider routing
-- background job orchestration
-- automated visual quality control
-- Remotion video assembly
-- subscriptions and usage credits
-- social scheduling and publishing
-- Autopilot weekly planning
-- advanced analytics
-- competitor intelligence
-- complex ROI attribution
+PostToolUse hook: typecheck + lint on every edit (fix in-session) · `npm run golden-set` after any pipeline/prompt/recipe change · Playwright screenshots vs design-refs for UI.
 
-Do not implement a deferred system merely because it appears in the long-term architecture document. The evidence gate in `docs/ARCHITECTURE-FUTURE.md` must be met first.
+## Conventions
+
+Zod at every boundary; no `any` · secrets server-side only · Inngest steps small + idempotent + emit `project.step.progress` · costs in integer cents, durations in ms · friendly user-facing errors, raw errors to logs · originals in R2 are immutable.
+
+## Commands
+
+`npm run dev` · `typecheck` · `lint` · `test` · `golden-set` · `bake-off`
+
+## Harness
+
+Plugins: typescript-lsp, frontend-design, commit-commands, code-review, superpowers, context7. Playwright: use the **CLI** (~4x fewer tokens than the MCP; saves YAML snapshots to disk). MCP: Supabase (DEV keys only). **GitHub: use `gh` CLI, NOT the MCP** (~17x cheaper + prompt-injection surface). Stripe at Stage 9 (prefer Stripe CLI + skill over MCP). Don't add servers — context cost is the dominant concern; 3 servers not 13. Run `/checkup` periodically to prune unused skills/MCPs.
+
+**Native loops (use these, not bash Ralph loops):** `/goal <condition>` — works until a SEPARATE evaluator model verifies the condition (built-in reward-hack defense); `/loop` — polling; `/batch` — fan a mechanical change across worktrees. Only wire loops to real verifiers (typecheck/lint/test/screenshot/golden-set). Set `--max-iterations` + a budget guard on any unattended loop.

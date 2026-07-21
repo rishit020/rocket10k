@@ -1,184 +1,209 @@
-# Stage 1: Onboarding and Asset Library
+# Stage 1 — Scaffold + harness (Owner: A) — FULL SPEC
 
-## Objective
+**Session opener:** "Read docs/stages/stage-1.md and CLAUDE.md. Scaffold the repo exactly as specified. Plan first, show me the plan before executing."
 
-Let an authenticated customer create a business workspace, confirm an editable brand profile, and upload private business assets.
+## 1.1 Folder tree (create exactly this)
 
-## User-visible outcome
+```
+/app                  # routes (R leads later; scaffold auth + shell only)
+/components           # R's domain; empty + ui/ placeholder
+/contracts            # Zod schemas — LAW. Changes need both founders.
+/lib/db               # supabase client, generated types
+/lib/models           # client.ts (metered model wrapper), router.ts
+/lib/translation      # THE ONLY prompt constructor (two-layer engine + versioned constants)
+/lib/pipeline         # ingest/, generate/ (empty scaffolds)
+/lib/billing          # empty scaffold
+/inngest              # client.ts, functions/
+/scripts              # bake-off (from stage 0), golden-set.ts (stub)
+/docs                 # PRD.md, STAGES.md, HANDOFF.md, design-refs/, stages/
+```
 
-A new customer can:
+## 1.2 Database — run as initial Supabase migration
 
-1. create a workspace
-2. enter business information
-3. complete and edit a brand profile
-4. upload images or video clips
-5. view and deactivate assets in a private asset library
+```sql
+create table businesses (
+  id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid references auth.users not null,
+  name text not null, segment text, ig_handle text, website text,
+  goal text check (goal in ('foot_traffic','dms','bookings','brand')),
+  daily_cogs_cap_cents int default 2000,  -- per-client circuit breaker (PRD 5.4)
+  created_at timestamptz default now()
+);
+create table assets (  -- originals; NEVER overwritten
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses not null,
+  url text not null, kind text default 'image', usable bool default true,
+  source text default 'upload',  -- upload | ig_scrape
+  created_at timestamptz default now()
+);
+create table enhanced_stills (  -- traceability: asset -> still -> scene
+  id uuid primary key default gen_random_uuid(),
+  asset_id uuid references assets not null,
+  url text not null, instruction text, preset text,
+  created_at timestamptz default now()
+);
+create table brand_profiles (
+  business_id uuid primary key references businesses on delete cascade,
+  offer text, audience text, tone text, colors text[], logo_url text,
+  offerings jsonb default '[]',   -- [{name, description, price}] (Rishit schema)
+  voice_avoid text[] default '{}',
+  learned jsonb default '{}',     -- approval signals, existing-content learnings
+  facts jsonb default '[]', confirmed_at timestamptz
+);
+create table projects (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses not null,
+  kind text default 'video_project' check (kind in ('video_project','quick_ask')),
+  trigger text default 'owner' check (trigger in ('owner','operator','scheduled')),
+  idea_text text, triage jsonb, recipe_id uuid,
+  status text default 'draft' check (status in
+    ('draft','capturing','generating','ready','delivered','failed')),
+  created_at timestamptz default now()
+);
+create table shots (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid references projects not null,
+  idx int, spec text, upload_url text,
+  qc_score int, qc_feedback text,
+  status text default 'pending' check (status in ('pending','uploaded','passed','retake'))
+);
+create table scenes (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid references projects not null,
+  idx int, plan jsonb, keyframe_url text, clip_url text,
+  qc_status text default 'pending', regen_count int default 0
+);
+create table renders (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid references projects not null,
+  format text check (format in ('9x16','1x1','16x9','cover','story','square')),
+  url text, duration_ms int
+);
+create table post_kits (
+  project_id uuid primary key references projects,
+  caption text, hashtags text[], hooks text[],
+  audio_rec jsonb, post_time text
+);
+create table generations (  -- THE COGS LEDGER. Every model call. No exceptions.
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid, step text not null, provider text not null, model text not null,
+  input_ref text, seconds numeric, cost_cents int not null,
+  latency_ms int, retry_of uuid, accepted boolean, failure_type text,
+  created_at timestamptz default now()
+);
+create table recipes (
+  id uuid primary key default gen_random_uuid(),
+  name text, segment text, structure jsonb not null,
+  source text default 'curated', performance_notes text, active bool default true
+);
+create table hard_limits (
+  id uuid primary key default gen_random_uuid(),
+  pattern text not null, reason text, counter_offer text,
+  added_from text default 'manual'
+);
+create table rubric_rows (id uuid primary key default gen_random_uuid(),
+  criterion text not null, weight int default 1, active bool default true);
+create table banned_phrases (phrase text primary key);
+create table subscriptions (
+  business_id uuid primary key references businesses,
+  stripe_customer_id text, stripe_sub_id text, tier text,
+  video_slots_monthly int, period_start timestamptz, period_end timestamptz
+);
+create table credit_ledger (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses not null,
+  delta_slots numeric not null,
+  reason text check (reason in ('video','premium_video','regen','derivative','refund_qc_fail','grant')),
+  project_id uuid, created_at timestamptz default now()
+);
+-- RLS: enable on ALL tables; policy = owner_user_id match via businesses join.
+```
 
-## Required schema additions
+## 1.3 Contracts (/contracts/index.ts — initial law)
 
-### `brand_profiles`
+```ts
+import { z } from "zod";
+export const Goal = z.enum(["foot_traffic", "dms", "bookings", "brand"]);
+export const BrandProfile = z.object({
+  businessId: z.string().uuid(),
+  offer: z.string(),
+  audience: z.string(),
+  tone: z.string(),
+  colors: z.array(z.string()),
+  logoUrl: z.string().url().nullable(),
+  facts: z.array(z.string()).min(5),
+  goal: Goal,
+});
+export const Triage = z.object({
+  feasible: z.boolean(),
+  counterOffer: z.string().nullable(),
+  reason: z.string(),
+});
+export const ShotSpec = z.object({ idx: z.number(), spec: z.string() });
+export const ScenePlan = z.object({
+  idx: z.number(),
+  description: z.string(),
+  motion: z.string(),
+  keyframeInstruction: z.string(),
+  overlayText: z.string().nullable(),
+  durationMs: z.number(),
+});
+export const ProgressEvent = z.object({
+  projectId: z.string().uuid(),
+  step: z.string(),
+  sceneIdx: z.number().nullable(),
+  status: z.enum(["started", "done", "retrying", "failed"]),
+  message: z.string(),
+});
+export const PostKit = z.object({
+  caption: z.string(),
+  hashtags: z.array(z.string()),
+  hooks: z.array(z.string()).length(3),
+  audioRec: z
+    .object({
+      name: z.string(),
+      bpm: z.number(),
+      deepLink: z.string().url(),
+      syncNote: z.string(),
+    })
+    .nullable(),
+  postTime: z.string(),
+});
+```
 
-One row per business.
+## 1.4 Model client (lib/models/client.ts — the ONLY door to model APIs)
 
-Suggested fields:
+```ts
+type GenArgs = {
+  step: string;
+  provider: "fal" | "anthropic" | "higgsfield" | "elevenlabs";
+  model: string;
+  input: unknown;
+  projectId?: string;
+  retryOf?: string;
+};
+export async function generate(
+  args: GenArgs,
+): Promise<{ output: unknown; costCents: number; generationId: string }>;
+// - dispatches to provider adapter
+// - computes cost (per-model $/sec table in router.ts, seeded from Stage 0)
+// - ALWAYS inserts a `generations` row (even on failure, accepted=null until QC)
+// - throws typed errors; never silently swallows
+```
 
-- `business_id uuid primary key references businesses(id) on delete cascade`
-- `business_description text null`
-- `target_audience text null`
-- `brand_voice text null`
-- `visual_style text null`
-- `primary_colors text[] not null default '{}'`
-- `products_services jsonb not null default '[]'`
-- `current_offers jsonb not null default '[]'`
-- `preferred_ctas text[] not null default '{}'`
-- `claims_to_avoid text[] not null default '{}'`
-- `preferred_content_types text[] not null default '{}'`
-- `logo_asset_id uuid null`
-- `confirmed_at timestamptz null`
-- `created_at timestamptz not null default now()`
-- `updated_at timestamptz not null default now()`
+`router.ts`: `pickModel(step, tier: "standard"|"premium"|"demo")` reading a config object populated from Stage 0's verdict.
 
-Use structured JSON only where the shape is validated and genuinely variable. Prefer normal columns for stable fields.
+## 1.5 Harness setup checklist
 
-### `assets`
+- Inngest: client + `hello.ts` function proving local dev + event send works.
+- R2: `uploads/ keyframes/ clips/ finals/` buckets; `signedUploadUrl()` + `signedGetUrl()` helpers.
+- Auth: Supabase Google OAuth + magic link; `/login`, session middleware.
+- Hook (`.claude/settings.json`): PostToolUse on Write|Edit → `npm run typecheck && npm run lint`; exit 2 on failure so Claude fixes in-session.
+- `/wrap-up` skill (`.claude/skills/wrap-up/SKILL.md`): run typecheck+lint+tests → conventional commit → push → `gh pr create` → squash-merge if checks green → prompt me for HANDOFF.md updates → write them.
+- Plugins: `/plugin install` typescript-lsp, frontend-design, commit-commands, code-review (official); superpowers, context7 (community); playwright (partner). MCP: Supabase (DEV project keys only), GitHub.
+- GitHub repo settings: squash-merge only · auto-delete head branches · branch protection on main (require checks).
+- CI (GitHub Action): typecheck + lint on every PR.
 
-Suggested fields:
+## Acceptance
 
-- `id uuid primary key default gen_random_uuid()`
-- `business_id uuid not null references businesses(id) on delete cascade`
-- `uploaded_by uuid not null references auth.users(id)`
-- `storage_path text not null unique`
-- `media_kind text not null check media_kind in ('image','video','logo','document')`
-- `mime_type text not null`
-- `original_filename text not null`
-- `size_bytes bigint not null check size_bytes > 0`
-- `width integer null`
-- `height integer null`
-- `duration_ms integer null`
-- `is_active boolean not null default true`
-- `created_at timestamptz not null default now()`
-- `updated_at timestamptz not null default now()`
-
-Add the `brand_profiles.logo_asset_id` foreign key after `assets` exists, or use a later migration to avoid circular migration ordering problems.
-
-## Required implementation
-
-### 1. Workspace onboarding
-
-Create a focused onboarding flow with:
-
-- business name
-- website, optional
-- industry
-- location
-- primary social platform
-- products or services
-- primary marketing goal
-
-On successful creation:
-
-- create the business
-- add the current user as owner in `business_members`
-- create an empty brand profile
-- redirect to brand setup
-
-Use a transaction or equivalent safe server-side sequence.
-
-### 2. Brand profile editor
-
-Create an editable form for all MVP brand fields.
-
-Requirements:
-
-- server-side authorization
-- Zod validation
-- clear optional and required fields
-- save draft
-- confirm profile
-- allow later editing
-- show success and error states
-
-Do not add website scraping or LLM generation in this stage.
-
-### 3. Asset upload
-
-Requirements:
-
-- support common image formats and short video formats
-- validate MIME type and size server-side where practical
-- use direct private storage upload or signed upload flow
-- store metadata only after successful upload
-- clean up partial records or failed uploads
-- do not overwrite existing objects
-- generate collision-resistant object paths
-- scope paths by business
-
-Document upload limits in one shared configuration location.
-
-### 4. Asset library
-
-Display:
-
-- thumbnail or media preview when possible
-- filename
-- media type
-- upload date
-- active status
-
-The owner can deactivate an asset. Permanent deletion can be deferred if it complicates safe object cleanup.
-
-### 5. Authorization
-
-Customers can only:
-
-- create and manage workspaces they own or belong to
-- edit brand profiles for their businesses
-- upload and view assets for their businesses
-
-Operators may view business and asset data needed for fulfillment.
-
-### 6. Empty and error states
-
-Handle:
-
-- no business yet
-- incomplete brand profile
-- no assets uploaded
-- unsupported file type
-- file too large
-- failed storage upload
-- permission denied
-
-## Non-goals
-
-Do not build:
-
-- automated website analysis
-- Instagram import
-- Google Drive import
-- AI asset enhancement
-- duplicate detection
-- complex folders or tagging
-- content requests
-- generation
-
-## Acceptance criteria
-
-- [ ] An authenticated user can create a business workspace.
-- [ ] The creator becomes the business owner.
-- [ ] Another customer cannot access or edit the workspace.
-- [ ] The owner can complete, confirm, and later edit the brand profile.
-- [ ] Brand profile inputs are validated.
-- [ ] The owner can upload a valid image.
-- [ ] The owner can upload a supported short video within the configured limit.
-- [ ] Invalid or oversized uploads are rejected clearly.
-- [ ] Uploaded assets remain private.
-- [ ] The asset library lists only the current business's assets.
-- [ ] The owner can deactivate an asset.
-- [ ] Operators can access required business assets through authorized paths.
-- [ ] Type checking, linting, tests, and production build pass.
-- [ ] `docs/HANDOFF.md` is updated.
-
-## Exit condition
-
-Stage 1 is complete when a real business can be represented accurately inside Rocket and its authentic assets are securely available for a future content request.
+□ `npm run dev` clean, auth round-trips □ migration applied; RLS verified (user B cannot read user A's business) □ test `generate()` call writes a `generations` row with cost □ Inngest hello function fires locally □ hook demonstrably bounces a type error □ `/wrap-up` runs end-to-end once □ CI green on a trivial PR
